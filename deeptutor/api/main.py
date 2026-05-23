@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import logging
+from typing import TypedDict
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,6 +32,12 @@ class _SuppressWsNoise(logging.Filter):
 
 
 logging.getLogger("uvicorn.error").addFilter(_SuppressWsNoise())
+
+
+class _CorsSettings(TypedDict):
+    allow_origins: list[str]
+    allow_origin_regex: str | None
+
 
 CONFIG_DRIFT_ERROR_TEMPLATE = (
     "Configuration Drift Detected: Capability tool references {drift} are not "
@@ -94,7 +101,7 @@ def _split_origins(value: str | None) -> list[str]:
     return origins
 
 
-def _build_cors_settings() -> dict[str, object]:
+def _build_cors_settings() -> _CorsSettings:
     """Build CORS settings for both localhost and remote Docker deployments."""
     system_settings = load_system_settings()
     auth_settings = load_auth_settings()
@@ -267,6 +274,7 @@ app.mount(
 # Some router modules load YAML settings at import time.
 from deeptutor.api.routers import (
     agent_config,
+    audio as audio_router,
     attachments,
     auth,
     book,
@@ -349,6 +357,7 @@ app.include_router(
 app.include_router(skills.router, prefix="/api/v1/skills", tags=["skills"], dependencies=_auth)
 app.include_router(tools_router.router, prefix="/api/v1/tools", tags=["tools"], dependencies=_auth)
 app.include_router(system.router, prefix="/api/v1/system", tags=["system"], dependencies=_auth)
+app.include_router(audio_router.router, prefix="/api/v1/audio", tags=["audio"], dependencies=_auth)
 app.include_router(
     plugins_api.router, prefix="/api/v1/plugins", tags=["plugins"], dependencies=_auth
 )
